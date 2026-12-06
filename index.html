@@ -1,8 +1,9 @@
-<!DOCTYPE html>
+DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 100 100%27%3E%3Ctext y=%27.9em%27 font-size=%2790%27%3E%F0%9F%90%89%3C/text%3E%3C/svg%3E">
 <title>Dragon Community – Private Servers, Giveaways & Winners</title>
 <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Barlow:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -102,6 +103,7 @@ h2{font-size:clamp(26px,4vw,38px);color:var(--flame)}
 .join p{color:var(--ash);margin:0 auto 16px;max-width:48ch}
 footer{border-top:2px solid var(--line);padding:22px 0;text-align:center;color:var(--ash);font-size:15px}
 @media(max-width:560px){.winners li{grid-template-columns:46px 1fr}.when{grid-column:2;text-align:left}.hero-win{flex-direction:column;text-align:center}}
+@media(max-width:700px){nav .wrap{flex-wrap:wrap;gap:0}.tab{padding:11px 12px;font-size:15px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 .logo{display:block;margin:0 auto 12px;width:min(230px,58vw);height:auto;filter:drop-shadow(0 0 26px rgba(255,255,255,.28))}
 h1{letter-spacing:.02em;text-shadow:0 0 28px rgba(255,255,255,.25)}
@@ -219,7 +221,7 @@ body.gated>*:not(#gate):not(script){visibility:hidden}
   </section>
 
   <section id="giveaways" role="tabpanel" aria-labelledby="t-giveaways" hidden>
-    <div class="intro"><div><h2>Giveaways</h2><p>Type your Roblox username, tick the requirements, then enter. One entry per person and winners are picked at random.</p></div></div>
+    <div class="intro"><div><h2>Giveaways</h2><p>Type your Roblox username, tick the requirements, then enter. One enter per person and winners are picked at random.</p></div></div>
     <div class="grid" id="gaGrid"></div>
   </section>
 
@@ -286,7 +288,7 @@ var LS='dragon-state-v2',LQ='dragon-queue-v2',LM='dragon-mine-v2';
 function lsGet(k,d){try{var v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}}
 function lsSet(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
 function norm(d){d=d||{};d.members=d.members&&typeof d.members==='object'?d.members:{};d.bans=d.bans&&typeof d.bans==='object'?d.bans:{};d.users=d.users&&typeof d.users==='object'?d.users:{};d.giveaways=d.giveaways||{};d.wins=d.wins||{};if(!d.servers||typeof d.servers!=='object')d.servers=d.svInit?{}:defaultServers();return d}
-var state=norm(lsGet(LS,null)||seed()),queue=lsGet(LQ,[]),mine=lsGet(LM,{}),online=false,flushing=false;
+var state=norm(lsGet(LS,null)||(CONFIG.BACKEND_URL?{}:seed())),queue=lsGet(LQ,[]),mine=lsGet(LM,{}),online=false,flushing=false;
 lsSet(LS,state);
 var REMOTE=!!CONFIG.BACKEND_URL;
 function url(p){return CONFIG.BACKEND_URL.replace(/\/+$/,'')+(p?'/'+p:'')+'.json'}
@@ -305,7 +307,9 @@ async function flush(){
 }
 async function pull(){
  if(!REMOTE)return;
- await flush();if(queue.length)return;
+ await flush();
+ for(var w=0;(flushing||queue.length)&&w<40;w++){await new Promise(function(r){setTimeout(r,150)});await flush()}
+ if(queue.length)return;
  try{
   var r=await fetch(url(''),{cache:'no-store'});if(!r.ok)throw new Error(r.status);
   var d=await r.json();
@@ -391,7 +395,7 @@ function cardHTML(g){
  var s='<article class="card" data-id="'+esc(g.id)+'"><span class="prize">'+esc(g.prize)+'</span><h3>'+esc(g.host)+'</h3>'+
   '<span class="timer" data-end="'+gEnd+'" data-win="'+(g.winner?1:0)+'"></span>'+
   '<div class="bar"><i style="width:'+pct.toFixed(1)+'%"></i></div>'+
-  '<span class="small"><span class="ent">'+n.toLocaleString('en-US')+'</span> '+(n===1?'entry':'entries')+'</span>';
+  '<span class="small"><span class="ent">'+n.toLocaleString('en-US')+'</span> '+(n===1?'enter':'enters')+'</span>';
  if(g.winner)s+='<div class="winbox"><span class="avatar">'+esc(initial(g.winner.name))+'</span><div><span class="small">Winner</span><b>'+esc(g.winner.name)+'</b></div></div>';
  if(live){
   if(ban)s+='<p class="small">You are banned from giveaways.</p>';
@@ -400,13 +404,13 @@ function cardHTML(g){
    s+='<label class="namef"><span class="small">Your Roblox username</span><input type="text" data-role="name" maxlength="20" autocomplete="off" spellcheck="false" placeholder="e.g. KnightOfAsh_21" value="'+esc(ME||u.name)+'" readonly></label>';
    s+='<ul class="req">'+REQ.map(function(r,i){var c=u.checks[i];return '<li><label'+(c?' class="locked"':'')+'><input type="checkbox" data-i="'+i+'"'+(c?' checked disabled':'')+'> '+r+'</label></li>'}).join('')+'</ul>';
   }
- }else if(!g.winner)s+='<p class="small">Entries are closed. The winner will be announced soon.</p>';
+ }else if(!g.winner)s+='<p class="small">Enters are closed. The winner will be announced soon.</p>';
  s+='<div class="foot">';
  if(live&&!ban){var any=u.checks.some(Boolean);
   s+='<div class="row"><button class="btn" data-act="enter"'+(mk?' disabled':'')+'>'+(mk?'You are entered':'Enter giveaway')+'</button><button class="btn ghost" data-act="leave"'+(mk||any?'':' hidden')+'>Leave giveaway</button></div>'}
  s+='<p class="msg" aria-live="polite"></p>';
- s+='<div class="row"><button class="btn ghost sm" data-act="view" aria-expanded="'+u.open+'">'+(u.open?'Hide':'View')+' entries ('+n.toLocaleString('en-US')+')</button></div>';
- if(u.open)s+=n?'<ol class="entries">'+ents.map(function(e,i){return '<li><span>'+(i+1)+'. '+esc(e.name)+'</span>'+(admin?'<button class="x" data-act="rm" data-k="'+esc(e.k)+'" aria-label="Remove '+esc(e.name)+'">×</button>':'<span class="small">'+ago(e.t)+'</span>')+'</li>'}).join('')+'</ol>':'<p class="small">No entries yet. Be the first!</p>';
+ s+='<div class="row"><button class="btn ghost sm" data-act="view" aria-expanded="'+u.open+'">'+(u.open?'Hide':'View')+' enters ('+n.toLocaleString('en-US')+')</button></div>';
+ if(u.open)s+=n?'<ol class="entries">'+ents.map(function(e,i){return '<li><span>'+(i+1)+'. '+esc(e.name)+'</span>'+(admin?'<button class="x" data-act="rm" data-k="'+esc(e.k)+'" aria-label="Remove '+esc(e.name)+'">×</button>':'<span class="small">'+ago(e.t)+'</span>')+'</li>'}).join('')+'</ol>':'<p class="small">No enters yet. Be the first!</p>';
  if(admin){
   s+='<div class="row"><button class="btn sm" data-act="pick"'+(n?'':' disabled')+'>'+(g.winner?'Re-pick winner':'Pick random winner')+'</button></div>';
   var promoted=!!(g.promoted&&state.wins[g.promoted]);
@@ -451,7 +455,7 @@ var ACT={
  promote:function(id,g,u,b,c){if(!g.winner)return;var cat=(c.querySelector('[data-role=cat]')||{}).value||g.cat||'item',wid=uid('w');
   write('wins/'+wid,{name:g.winner.name,prize:g.prize,ga:(g.host||'Dragon Community')+"'s giveaway",cat:cat,t:Date.now()});
   write('giveaways/'+id+'/promoted',wid)},
- del:function(id,g){if(!confirm('Remove the "'+g.prize+'" giveaway and its entries?'))return;delete mine[id];lsSet(LM,mine);delete ui[id];write('giveaways/'+id,null)},
+ del:function(id,g){if(!confirm('Remove the "'+g.prize+'" giveaway and its enters?'))return;delete mine[id];lsSet(LM,mine);delete ui[id];write('giveaways/'+id,null)},
  rm:function(id,g,u,b){var k=b.dataset.k,e=g.entries&&g.entries[k];if(e&&confirm('Remove '+e.name+' from this giveaway?'))write('giveaways/'+id+'/entries/'+k,null)}
 };
 gg.addEventListener('click',function(e){var b=e.target.closest('[data-act]');if(!b)return;var c=b.closest('.card'),id=c.dataset.id;if(!state.giveaways[id])return;var g=Object.assign({id:id},state.giveaways[id]);ACT[b.dataset.act](id,g,U(id),b,c)});
@@ -518,7 +522,7 @@ function renderAdmin(){
   H+='<div class="acard"><div class="arow">'+lab('Prize',fi('ga',g.id,'prize',g.prize,'maxlength="80"'))+lab('Host',fi('ga',g.id,'host',g.host||'','maxlength="40"'))+
    lab('Category','<select data-k="ga" data-id="'+esc(g.id)+'" data-f="cat">'+catOpts(g.cat)+'</select>')+
    lab('Ends',fi('ga',g.id,'end',localDT(g.end),'type="datetime-local"'))+'</div>'+
-   '<div class="abtns"><span class="small">'+n+(n===1?' entry':' entries')+' · '+st+'</span>'+(isLive(g)?'<button class="btn ghost sm" data-a="endnow" data-id="'+esc(g.id)+'">End now</button>':'')+'<button class="btn ghost sm" data-a="delga" data-id="'+esc(g.id)+'">Remove</button></div></div>'});
+   '<div class="abtns"><span class="small">'+n+(n===1?' enter':' enters')+' · '+st+'</span>'+(isLive(g)?'<button class="btn ghost sm" data-a="endnow" data-id="'+esc(g.id)+'">End now</button>':'')+'<button class="btn ghost sm" data-a="delga" data-id="'+esc(g.id)+'">Remove</button></div></div>'});
  H+='</div>';
  /* servers */
  H+='<form class="abox" data-form="sv"><h3>Add a private server</h3><div class="arow">'+
@@ -559,7 +563,7 @@ var people={};
  if(!plist.length)H+='<p class="small">No usernames yet.</p>';
  else{H+='<div class="alist">';plist.forEach(function(m){H+='<div class="acard"><div class="abtns" style="justify-content:space-between"><span><b>'+esc(m.name)+'</b> <span class="small">· '+m.n+(m.n===1?' giveaway':' giveaways')+' · '+ago(m.last)+'</span></span><button class="btn ghost sm" data-a="ban" data-name="'+esc(m.name)+'">Ban</button></div></div>'});H+='</div>'}
  H+='</div>';
- H+='<div class="abox"><h3>Banned ('+bl.length+')</h3><p class="small" style="margin:0">Banned usernames lose their entries and cannot enter the site or giveaways. The ban follows the Roblox username in any browser.</p>';
+ H+='<div class="abox"><h3>Banned ('+bl.length+')</h3><p class="small" style="margin:0">Banned usernames lose their enters and cannot enter the site or giveaways. The ban follows the Roblox username in any browser.</p>';
  if(!bl.length)H+='<p class="small">No one is banned.</p>';
  else{H+='<div class="alist">';bl.forEach(function(m){H+='<div class="acard"><div class="abtns" style="justify-content:space-between"><span><b>'+esc(m.name)+'</b> <span class="small">· banned '+ago(m.t)+'</span></span><button class="btn ghost sm" data-a="unban" data-key="'+esc(m.k)+'">Unban</button></div></div>'});H+='</div>'}
  H+='</div>';
@@ -614,6 +618,7 @@ if(admin){
   e.preventDefault();var f=e.target,type=f.dataset.form,now=Date.now(),d={};
   [].forEach.call(f.elements,function(x){if(x.name)d[x.name]=x.value});
   if(type==='sv'&&!safeUrl(d.link)){alert('Enter a full link starting with https://');return}
+  if(type==='ban'&&!/^[A-Za-z0-9_]{3,20}$/.test((d.name||'').trim())){alert('Enter a valid Roblox username (3 to 20 letters, numbers or _).');return}
   f.reset();
   if(type==='ga'){var len=Math.max(1,parseFloat(d.len)||1);
    write('giveaways/'+uid('ga'),{host:(d.host||'').trim()||'Dragon Community',prize:d.prize.trim(),cat:d.cat,start:now,end:now+len*(d.unit==='h'?h:D),t:now})}
@@ -621,14 +626,15 @@ if(admin){
    svWrite('servers/'+uid('sv'),{name:d.name.trim(),game:d.game.trim(),link:safeUrl(d.link),desc:(d.desc||'').trim(),players:pl,max:mx,full:false,t:now})}
   else if(type==='ban'){var bn=d.name.trim();if(!/^[A-Za-z0-9_]{3,20}$/.test(bn)){alert('Enter a valid Roblox username (3 to 20 letters, numbers or _).');return}banName(bn)}
   else if(type==='win'){write('wins/'+uid('w'),{name:d.name.trim(),prize:d.prize.trim(),ga:(d.ga||'').trim()||'Added by admin',cat:d.cat,t:now})}
+  refreshAdmin();
  });
  adminBody.addEventListener('click',function(e){
   var b=e.target.closest('[data-a]');if(!b)return;var a=b.dataset.a,id=b.dataset.id;
-  if(a==='ban'){var bnm=b.dataset.name;if(bnm&&confirm('Ban '+bnm+'? Their entries will be removed and they cannot enter again.'))banName(bnm)}
+  if(a==='ban'){var bnm=b.dataset.name;if(bnm&&confirm('Ban '+bnm+'? Their enters will be removed and they cannot enter again.'))banName(bnm)}
   else if(a==='unban'){var bb=state.bans[b.dataset.key];if(bb&&confirm('Unban '+bb.name+'?'))unbanKey(b.dataset.key)}
   else if(a==='reloadlogs')loadLogs();
   else if(a==='endnow')write('giveaways/'+id+'/end',Date.now());
-  else if(a==='delga'){var g=state.giveaways[id];if(g&&confirm('Remove "'+g.prize+'" and all its entries?')){delete mine[id];lsSet(LM,mine);write('giveaways/'+id,null)}}
+  else if(a==='delga'){var g=state.giveaways[id];if(g&&confirm('Remove "'+g.prize+'" and all its enters?')){delete mine[id];lsSet(LM,mine);write('giveaways/'+id,null)}}
   else if(a==='delsv'){var v=state.servers[id];if(v&&confirm('Remove the server "'+v.name+'"?'))svWrite('servers/'+id,null)}
   else if(a==='delwin'){var w=state.wins[id];if(w&&confirm('Remove winner '+w.name+'?'))write('wins/'+id,null)}
   else if(a==='clrwins'){if(confirm('Remove ALL winners?'))write('wins',null)}
