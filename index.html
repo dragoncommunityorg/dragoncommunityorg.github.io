@@ -173,6 +173,8 @@ body.gated>*:not(#gate):not(script){visibility:hidden}
 #gate form[hidden],#gate div[hidden]{display:none}
 #gateMsg{min-height:1.2em;font-size:15px;color:var(--bone)}
 #gate a{color:var(--ash);font-size:14px}
+.card [data-role=adduser]{flex:1 1 150px;min-width:0;background:#000;color:#fff;border:1px solid var(--line);padding:9px 12px;font:500 16px Barlow,sans-serif}
+.card [data-role=adduser]:focus{outline:2px solid #fff;outline-offset:1px;border-color:#fff}
 </style>
 </head>
 <body class="gated">
@@ -413,6 +415,7 @@ function cardHTML(g){
  s+='<div class="row"><button class="btn ghost sm" data-act="view" aria-expanded="'+u.open+'">'+(u.open?'Hide':'View')+' enters ('+n.toLocaleString('en-US')+')</button></div>';
  if(u.open)s+=n?'<ol class="entries">'+ents.map(function(e,i){return '<li><span>'+(i+1)+'. '+esc(e.name)+'</span>'+(admin?'<button class="x" data-act="rm" data-k="'+esc(e.k)+'" aria-label="Remove '+esc(e.name)+'">×</button>':'<span class="small">'+ago(e.t)+'</span>')+'</li>'}).join('')+'</ol>':'<p class="small">No enters yet. Be the first!</p>';
  if(admin){
+  if(!g.winner)s+='<div class="row"><input type="text" data-role="adduser" maxlength="300" autocomplete="off" spellcheck="false" placeholder="Add usernames (separate with commas)" aria-label="Add people to this giveaway"><button class="btn sm" data-act="addp">Add people</button></div>';
   s+='<div class="row"><button class="btn sm" data-act="pick"'+(n?'':' disabled')+'>'+(g.winner?'Re-pick winner':'Pick random winner')+'</button></div>';
   var promoted=!!(g.promoted&&state.wins[g.promoted]);
   if(g.winner&&!promoted)s+='<div class="row"><select data-role="cat" aria-label="Winner category">'+CATS.map(function(c){return '<option value="'+c[0]+'"'+(c[0]===g.cat?' selected':'')+'>'+c[1]+'</option>'}).join('')+'</select><button class="btn sm" data-act="promote">Add to Winners</button></div>';
@@ -423,7 +426,7 @@ function cardHTML(g){
 }
 function renderGiveaways(){
  var a=document.activeElement;
- if(a&&gg.contains(a)&&(a.dataset.role==='name'||a.tagName==='SELECT')){pendingGa=true;return}
+ if(a&&gg.contains(a)&&(a.dataset.role==='name'||a.dataset.role==='adduser'||a.tagName==='SELECT')){pendingGa=true;return}
  pendingGa=false;
  var list=gaList();
  gg.innerHTML=list.length?list.map(cardHTML).join(''):'<p class="empty" style="grid-column:1/-1">No giveaways right now. Check back soon.</p>';
@@ -434,7 +437,8 @@ gg.addEventListener('input',function(e){var t=e.target;if(t.dataset.role==='name
 gg.addEventListener('change',function(e){var t=e.target;if(t.type!=='checkbox'||!t.checked)return;var c=t.closest('.card');
  U(c.dataset.id).checks[+t.dataset.i]=1;CK[c.dataset.id]=U(c.dataset.id).checks.slice();lsSet('dragon-checks-v1',CK);t.disabled=true;t.closest('label').classList.add('locked');var lv=c.querySelector('[data-act=leave]');if(lv)lv.hidden=false});
 gg.addEventListener('focusout',function(){setTimeout(function(){if(pendingGa&&!gg.contains(document.activeElement))renderGiveaways()},0)});
-gg.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.dataset.role==='name'){var b=e.target.closest('.card').querySelector('[data-act=enter]');if(b)b.click()}});
+gg.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.dataset.role==='adduser'){var ab=e.target.closest('.card').querySelector('[data-act=addp]');if(ab)ab.click();return}
+ if(e.key==='Enter'&&e.target.dataset.role==='name'){var b=e.target.closest('.card').querySelector('[data-act=enter]');if(b)b.click()}});
 var ACT={
  enter:function(id,g,u,b,c){
   if(!isLive(g)){renderGiveaways();return}
@@ -449,6 +453,18 @@ var ACT={
  },
  leave:function(id,g){var k=myKey(g);delete mine[id];lsSet(LM,mine);delete CK[id];lsSet('dragon-checks-v1',CK);ui[id]={name:ME||'',checks:[0,0,0],open:U(id).open};
   if(k)write('giveaways/'+id+'/entries/'+k,null);else renderGiveaways()},
+ addp:function(id,g,u,b,c){
+  if(!admin||g.winner)return;
+  var inp=c.querySelector('[data-role=adduser]'),raw=(inp.value||'').split(/[\s,;]+/).filter(Boolean),ok=0,dup=0,ban=0,bad=[],seen={};
+  if(!raw.length)return flash(c,'Type one or more usernames.');
+  raw.forEach(function(n){var k=keyOf(n);
+   if(!/^[A-Za-z0-9_]{3,20}$/.test(n)){bad.push(n);return}
+   if(seen[k]||(g.entries&&g.entries[k])){dup++;return}
+   if(state.bans[k]){ban++;return}
+   seen[k]=1;write('giveaways/'+id+'/entries/'+k,{name:n,t:Date.now()});ok++});
+  inp.value='';u.open=true;
+  var note='Added '+ok+(dup?' · '+dup+' already in':'')+(ban?' · '+ban+' banned':'')+(bad.length?' · invalid: '+bad.slice(0,3).join(', '):'')+'.';
+  setTimeout(function(){var cc=gg.querySelector('.card[data-id="'+id+'"]');if(cc)flash(cc,note)},80)},
  view:function(id,g,u){u.open=!u.open;renderGiveaways()},
  pick:function(id,g,u,b){var ents=entriesOf(g);if(!ents.length)return;
   if(g.winner){if(!confirm('Pick a new winner? '+g.winner.name+' will be replaced'+(g.promoted?' and removed from Winners':'')+'.'))return;if(g.promoted)write('wins/'+g.promoted,null)}b.disabled=true;b.textContent='Picking…';
