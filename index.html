@@ -1,4 +1,4 @@
-DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -341,7 +341,7 @@ function gaList(){return Object.keys(state.giveaways).map(function(id){return Ob
 function entriesOf(g){var e=g.entries||{};return Object.keys(e).map(function(k){return{k:k,name:e[k].name,t:e[k].t||0}}).sort(function(a,b){return a.t-b.t})}
 function winList(){return Object.keys(state.wins).map(function(id){return Object.assign({id:id},state.wins[id])}).sort(function(a,b){return (b.t||0)-(a.t||0)})}
 function isLive(g){return !g.winner&&(+g.end||0)>Date.now()}
-function myKey(g){var k=mine[g.id];return k&&g.entries&&g.entries[k]?k:null}
+function myKey(g){var e=g.entries||{};if(typeof ME!=='undefined'&&ME){var n=keyOf(ME);if(e[n])return n}var k=mine[g.id];return k&&e[k]?k:null}
 function ago(t){var s=Math.max(0,(Date.now()-t)/1000),u=[[31536000,'year'],[2592000,'month'],[604800,'week'],[86400,'day'],[3600,'hour'],[60,'minute']];
  for(var i=0;i<u.length;i++){var n=Math.floor(s/u[i][0]);if(n>=1)return n+' '+u[i][1]+(n>1?'s':'')+' ago'}return 'just now'}
 
@@ -388,7 +388,8 @@ function fallbackCopy(t){var a=document.createElement('textarea');a.value=t;a.se
 
 /* ===========================  GIVEAWAYS  =========================== */
 var gg=document.getElementById('gaGrid'),ui={},pendingGa=false,liveSig='';
-function U(id){return ui[id]||(ui[id]={name:ME||'',checks:[0,0,0],open:false})}
+var CK=lsGet('dragon-checks-v1',{});
+function U(id){return ui[id]||(ui[id]={name:ME||'',checks:(CK[id]&&CK[id].length===3?CK[id].slice():[0,0,0]),open:false})}
 function cardHTML(g){
  var u=U(g.id),ents=entriesOf(g),n=ents.length,live=isLive(g),mk=myKey(g),now=Date.now(),ban=amBanned();
  var gEnd=+g.end||0,gStart=+(g.start||g.t)||now,span=Math.max(1,gEnd-gStart),pct=g.winner?100:Math.min(100,Math.max(0,(now-gStart)/span*100));
@@ -431,7 +432,7 @@ function renderGiveaways(){
 function flash(card,msg){var m=card.querySelector('.msg');if(!m)return;m.textContent=msg;clearTimeout(m._t);m._t=setTimeout(function(){m.textContent=''},3200)}
 gg.addEventListener('input',function(e){var t=e.target;if(t.dataset.role==='name')U(t.closest('.card').dataset.id).name=t.value});
 gg.addEventListener('change',function(e){var t=e.target;if(t.type!=='checkbox'||!t.checked)return;var c=t.closest('.card');
- U(c.dataset.id).checks[+t.dataset.i]=1;t.disabled=true;t.closest('label').classList.add('locked');var lv=c.querySelector('[data-act=leave]');if(lv)lv.hidden=false});
+ U(c.dataset.id).checks[+t.dataset.i]=1;CK[c.dataset.id]=U(c.dataset.id).checks.slice();lsSet('dragon-checks-v1',CK);t.disabled=true;t.closest('label').classList.add('locked');var lv=c.querySelector('[data-act=leave]');if(lv)lv.hidden=false});
 gg.addEventListener('focusout',function(){setTimeout(function(){if(pendingGa&&!gg.contains(document.activeElement))renderGiveaways()},0)});
 gg.addEventListener('keydown',function(e){if(e.key==='Enter'&&e.target.dataset.role==='name'){var b=e.target.closest('.card').querySelector('[data-act=enter]');if(b)b.click()}});
 var ACT={
@@ -446,7 +447,7 @@ var ACT={
   mine[id]=k;lsSet(LM,mine);
   write('giveaways/'+id+'/entries/'+k,{name:name,t:Date.now()});
  },
- leave:function(id,g){var k=myKey(g);delete mine[id];lsSet(LM,mine);ui[id]={name:'',checks:[0,0,0],open:U(id).open};
+ leave:function(id,g){var k=myKey(g);delete mine[id];lsSet(LM,mine);delete CK[id];lsSet('dragon-checks-v1',CK);ui[id]={name:ME||'',checks:[0,0,0],open:U(id).open};
   if(k)write('giveaways/'+id+'/entries/'+k,null);else renderGiveaways()},
  view:function(id,g,u){u.open=!u.open;renderGiveaways()},
  pick:function(id,g,u,b){var ents=entriesOf(g);if(!ents.length)return;
